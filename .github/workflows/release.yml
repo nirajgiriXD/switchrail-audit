@@ -1,0 +1,67 @@
+name: Release
+
+# Pushed by `npm run release`. Tests the tagged commit, then deploys it to the
+# WordPress.org Plugin Directory and attaches the same ZIP to a GitHub release.
+#
+# Needs two repository secrets: SVN_USERNAME and SVN_PASSWORD (the SVN
+# password from the WordPress.org profile's Account & Security page).
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Deploy
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Check the tag
+        run: |
+          node scripts/release.js --check "$GITHUB_REF_NAME"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME is not on main."; exit 1; }
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - run: npm run zip -- --list
+
+      - name: Install Subversion
+        run: command -v svn || { sudo apt-get update -qq && sudo apt-get install -y -qq subversion; }
+
+      - name: Deploy to WordPress.org
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: bash scripts/deploy-svn.sh "$VERSION"
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "The GitHub release already exists."
+            exit 0
+          fi
+          node scripts/release.js --notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" "dist/switchrail-audit-$VERSION.zip" \
+            --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
