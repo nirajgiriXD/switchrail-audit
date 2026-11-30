@@ -140,14 +140,25 @@ wp i18n make-pot . languages/switchrail-audit.pot
 
 ### Releasing
 
-```bash
-npm run bump -- patch   # or minor, major, or an exact version such as 2.3.0
-npm run zip             # writes dist/switchrail-audit-<version>.zip
-```
+1. On a branch, bump the version and add its `= x.y.z =` entry under `== Changelog ==` in readme.txt. Open a pull request and merge it.
 
-`bump` updates the plugin header, `SWITCHRAIL_AUDIT_VERSION`, the readme.txt `Stable tag`, the `.pot` file and the test bootstrap. Add the changelog entry to readme.txt yourself.
+   ```bash
+   npm run bump -- patch   # or minor, major, or an exact version such as 2.3.0
+   ```
 
-`zip` packs the files git tracks, minus anything in `.distignore`, under a `switchrail-audit/` folder. Add `--list` (`npm run zip -- --list`) to print what went in.
+2. On an up-to-date `main`, release it:
+
+   ```bash
+   git checkout main && git pull
+   npm run release -- --dry-run   # optional: run the checks only
+   npm run release
+   ```
+
+`bump` updates the plugin header, `SWITCHRAIL_AUDIT_VERSION`, the readme.txt `Stable tag`, the `.pot` file and the test bootstrap.
+
+`release` checks that the versions agree, the changelog entry exists, `main` matches `origin/main` and the version is not on WordPress.org yet. Then it pushes an annotated `v<version>` tag. That tag runs [the release workflow](.github/workflows/release.yml). It runs the tests, builds the ZIP, commits `trunk`, `tags/<version>` and the directory images to [the plugin's SVN repository](https://plugins.svn.wordpress.org/switchrail-audit), and attaches the same ZIP to a GitHub release. The workflow needs the `SVN_USERNAME` and `SVN_PASSWORD` repository secrets.
+
+`npm run zip` builds the same ZIP locally: the files git tracks, minus anything in `.distignore`, under a `switchrail-audit/` folder. Add `--list` (`npm run zip -- --list`) to print what went in.
 
 Contribution workflow is in [WORKFLOW.md](WORKFLOW.md).
 
