@@ -6,7 +6,8 @@
   "scripts": {
     "test": "jest",
     "bump": "node scripts/bump-version.js",
-    "zip": "node scripts/build-zip.js"
+    "zip": "node scripts/build-zip.js",
+    "release": "node scripts/release.js"
   },
   "jest": {
     "testEnvironment": "jsdom",
